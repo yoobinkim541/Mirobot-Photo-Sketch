@@ -21,7 +21,6 @@ GUI(gui.py)와 CLI(make_strokes.py)가 같이 쓰는 공용 모듈입니다.
   비교용으로 extract_strokes_contour()를 남겨두었습니다.
 """
 
-import io
 import math
 
 import cv2
@@ -87,49 +86,37 @@ def load_color(img_path, max_side=DEFAULT_MAX_SIDE):
 def preload_heavy_modules():
     """계산 중에 처음 불러오면 화면이 멈추는 무거운 모듈을 미리 불러옵니다 (GUI가 창을 띄우기 전에 부름).
     import는 끝날 때까지 GIL을 놓지 않아, 작업 스레드에서 처음 불러오면 그동안 화면 스레드가 멈춥니다
-    (실측: skimage.morphology 0.17초, scipy.spatial 0.12초, rembg 0.39초 — 느린 노트북에선 몇 배)."""
+    (실측: skimage.morphology 0.17초, scipy.spatial 0.12초, onnxruntime 0.15초 — 느린 노트북에선 몇 배)."""
     import scipy.spatial  # noqa: F401
     import skimage.morphology  # noqa: F401
     try:
-        import rembg  # noqa: F401
-    except ImportError:       # 선택 기능: 없으면 배경 제거를 켤 때 안내함
+        import onnxruntime  # noqa: F401
+    except ImportError:       # 없으면 배경 제거·선화를 켤 때 안내함
         pass
 
 
 def remove_background_bgr(img_path, max_side=DEFAULT_MAX_SIDE, cache_dir=None):
-    """rembg로 배경을 제거하고 흰 배경 위에 합성한 컬러(BGR) 이미지를 반환합니다.
-    rembg는 선택 기능이라 필요할 때만 import 합니다 (첫 실행 시 모델 다운로드).
+    """배경을 제거하고 흰 배경 위에 합성한 컬러(BGR) 이미지를 반환합니다 (background.py, 처음 한 번 모델 약 170MB 다운로드).
 
-    cache_dir를 주면 결과를 원본 파일 내용의 해시 이름으로 저장해 두고 재사용합니다
-    (rembg는 이미지 한 장에 약 1분 — GUI를 다시 열 때마다 기다리지 않도록).
-    색 차이(Lab) 선 검출도 쓸 수 있게 컬러로 저장합니다 (예전 흑백 캐시 rembg_*.png는 쓰지 않음)."""
+    cache_dir를 주면 결과를 원본 파일 내용의 해시와 모델 이름으로 저장해 두고 재사용합니다
+    (모델을 바꾸면 다시 만듦). 색 차이(Lab) 선 검출도 쓸 수 있게 컬러로 저장합니다."""
     import hashlib
     from pathlib import Path
+
+    from . import background
 
     with open(img_path, "rb") as f:
         data = f.read()
     cache_file = None
     if cache_dir:
-        cache_file = Path(cache_dir) / f"rembg_bgr_{hashlib.sha1(data).hexdigest()[:16]}.png"
+        model = Path(background.MODEL_NAME).stem
+        cache_file = Path(cache_dir) / f"nobg_{model}_{hashlib.sha1(data).hexdigest()[:16]}.png"
         if cache_file.exists():
             cached = cv2.imdecode(np.fromfile(str(cache_file), np.uint8), cv2.IMREAD_COLOR)
             if cached is not None:
                 return resize_max_side(cached, max_side)
 
-    from PIL import Image
-    try:
-        from rembg import remove
-    except ImportError as e:
-        raise RuntimeError(
-            "배경 제거(rembg)가 설치되어 있지 않습니다. "
-            "pip install \"mirobot-sketch[rembg]\" 로 설치하거나 배경 제거를 끄세요."
-        ) from e
-
-    # PIL 이미지로 주고받음: 바이트로 주면 rembg가 결과를 PNG로 압축하고 여기서 다시 풀어 큰 사진에서 1초 넘게 더 걸림
-    fg = remove(Image.open(io.BytesIO(data))).convert("RGBA")
-    white_bg = Image.new("RGBA", fg.size, (255, 255, 255, 255))
-    rgb = np.array(Image.alpha_composite(white_bg, fg).convert("RGB"))
-    composited = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    composited = cv2.cvtColor(background.on_white(data), cv2.COLOR_RGB2BGR)
     if cache_file is not None:
         cache_file.parent.mkdir(parents=True, exist_ok=True)
         cv2.imencode(".png", composited)[1].tofile(str(cache_file))
@@ -888,6 +875,62 @@ def chain_near(strokes, join_px, apart=()):
                 continue
         out.append(s)
     return out
+
+
+def join_ends(strokes, join_px, apart=()):
+    """열린 획의 끝점끼리 join_px 이내인 짝을 가까운 것부터 이어 한 획으로 만든다 (끝점마다 한 번, 고리는 만들지 않음).
+    order_strokes 전에 부른다. chain_near는 탐욕 순서에서 바로 다음 획만 보므로, 가까운 끝점이 있어도 그 획을 먼저
+    다른 곳에서 써 버리면 잇지 못했다 (샘플 3장에서 이것을 먼저 하면 펜을 드는 횟수가 5~7% 더 줄었음).
+    apart: chain_near와 같음 (이음 구간 가운데가 타원 안이면 잇지 않음). 닫힌 획은 그대로 둔다. 반환 순서는 의미 없음."""
+    S = [np.asarray(s, dtype=np.float64) for s in strokes if len(s) >= 2]
+    open_ = [i for i, s in enumerate(S) if not is_closed(s)]
+    if join_px <= 0 or len(open_) < 2:
+        return S
+    from scipy.spatial import cKDTree
+
+    ends = np.array([S[i][e, :2] for i in open_ for e in (0, -1)])   # 끝점 k: open_[k // 2]의 앞(짝수)·뒤(홀수)
+    pairs = cKDTree(ends).query_pairs(join_px, output_type="ndarray")
+    pairs = pairs[pairs[:, 0] // 2 != pairs[:, 1] // 2]               # 자기 양 끝끼리는 아님
+    gap = np.hypot(*(ends[pairs[:, 0]] - ends[pairs[:, 1]]).T)
+    parent = list(range(len(open_)))
+
+    def find(m):
+        while parent[m] != m:
+            parent[m] = parent[parent[m]]
+            m = parent[m]
+        return m
+
+    link = {}                                   # 끝점 k -> 이어진 상대 끝점
+    for a, b in pairs[np.lexsort((pairs[:, 1], pairs[:, 0], gap))]:
+        a, b = int(a), int(b)
+        if a in link or b in link:
+            continue
+        ra, rb = find(a // 2), find(b // 2)
+        if ra == rb:                            # 이으면 고리가 됨
+            continue
+        mx, my = 0.5 * (ends[a] + ends[b])
+        if any(((mx - cx) / ax) ** 2 + ((my - cy) / ay) ** 2 <= 1 for (cx, cy), (ax, ay) in apart):
+            continue
+        parent[ra] = rb
+        link[a], link[b] = b, a
+
+    out, seen = [], set()
+    for m in range(len(open_)):
+        if m in seen:
+            continue
+        k = 2 * m if 2 * m not in link else 2 * m + 1
+        if k in link:                           # 양 끝이 다 이어진 가운데 획: 사슬 끝에서 걸을 때 담김
+            continue
+        chain = []
+        while True:                             # 끝점 k로 들어가 반대쪽 끝으로 나와 다음 획으로
+            seen.add(k // 2)
+            s = S[open_[k // 2]]
+            chain.append(s if k % 2 == 0 else s[::-1])
+            if k ^ 1 not in link:
+                break
+            k = link[k ^ 1]
+        out.append(np.vstack(chain))
+    return out + [s for s in S if is_closed(s)]
 
 
 def cut_by_mask(strokes, mask):

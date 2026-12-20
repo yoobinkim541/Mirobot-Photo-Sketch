@@ -194,7 +194,7 @@ RViz 3D 환경이 있으면 GUI의 `고급` → [RViz 3D로 보기]로 로봇팔
 
 | | 실사 사진 (`photo`) | 컬러 일러스트 (`illustration`) | 흑백 만화 (`manga`) |
 |---|---|---|---|
-| 배경 | rembg로 지움 | 그대로 | 그대로 |
+| 배경 | U²-Net으로 지움 | 그대로 | 그대로 |
 | 전처리 | 블러 5 px | 블러 5 px | 미디언 11 px로 망점을 지우고 블러 5 px |
 | 선 만들기 | 선화 모델이 사진을 선화로 바꾼 뒤 그 선을 따라감 | 밝기 경계(Canny) | 밝기 경계(Canny) |
 | 얼굴 | 얼굴 부분을 원본 해상도로 한 번 더 따고, 얼굴 점으로 눈·눈썹·입을 다시 그림 | 얼굴 검출(YuNet)이 실사 얼굴용이라 이 예시에서는 찾지 못함 | 같음 |
@@ -327,7 +327,7 @@ RViz 3D 환경이 있으면 GUI의 `고급` → [RViz 3D로 보기]로 로봇팔
 | 영역 | 사용한 것 |
 |---|---|
 | 영상 처리 | [OpenCV](https://opencv.org/) (Canny, 미디언, 형태학, `approxPolyDP`, YuNet 얼굴 검출), [scikit-image](https://scikit-image.org/) (`skeletonize`), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) |
-| 배경 제거 | [rembg](https://github.com/danielgatis/rembg) (선택) |
+| 배경 제거 | [U²-Net](https://github.com/xuebinqin/U-2-Net) ([ONNX Runtime](https://onnxruntime.ai/)) |
 | UI | [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) |
 | 로봇 통신 | [pyserial](https://github.com/pyserial/pyserial) — USB 시리얼 G-code |
 | 3D 시각화 | [ROS 2 Humble](https://docs.ros.org/en/humble/) + [RViz](https://github.com/ros2/rviz) + WLKATA 공식 URDF (WSL2 Ubuntu 22.04) |

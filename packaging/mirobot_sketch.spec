@@ -5,7 +5,7 @@
 #
 # 결과: dist/MirobotSketch/ 안에 MirobotSketch.exe(GUI)와 mirobot.exe(명령줄)
 # 한 파일(onefile)보다 폴더형이 실행이 빠르고 백신 오탐이 적습니다.
-# rembg(배경 제거)는 용량(모델 약 170MB + onnxruntime) 때문에 넣지 않습니다.
+# onnxruntime(배경 제거·실사 선화·얼굴 점·글자 검출)은 넣고, 모델 파일은 처음 쓸 때 내려받습니다(models.py).
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_data_files, collect_submodules
@@ -21,7 +21,7 @@ datas += [(str(ROOT / "mirobot_sketch" / "__init__.py"), "sim/mirobot_sketch"),
           (str(ROOT / "mirobot_sketch" / "live_progress.py"), "sim/mirobot_sketch")]
 # RViz 3D 환경 설치 도우미의 예비 경로(직접 설치)가 WSL에서 실행하는 스크립트
 datas += [(str(ROOT / "packaging" / "wsl" / "setup_ros_env.sh"), "wsl")]
-excludes = ["rembg", "onnxruntime", "torch", "PyQt5", "PyQt6", "PySide6", "IPython", "jupyter", "pytest"]
+excludes = ["torch", "PyQt5", "PyQt6", "PySide6", "IPython", "jupyter", "pytest"]
 
 
 def analysis(script):

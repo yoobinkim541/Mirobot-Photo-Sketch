@@ -22,7 +22,7 @@ Download `MirobotSketch-Setup-X.Y.Z.exe` from [Releases](https://github.com/yoob
 - Tick **"Also install the RViz 3D environment"** during setup and the 3D environment setup helper opens afterwards (about 400 MB download).
 - There is no code signing, so Windows SmartScreen may show an "unknown publisher" warning the first time. Click **More info → Run anyway**.
 
-The config file is created on first run at `%APPDATA%\MirobotSketch\drawing_config.json` and run records accumulate in `runs\` in the same folder. Edit that file for calibration values. The robot port defaults to `"port": "auto"` and is found automatically, so it usually needs no change. Background removal (rembg) is not bundled in the .exe because of its size.
+The config file is created on first run at `%APPDATA%\MirobotSketch\drawing_config.json` and run records accumulate in `runs\` in the same folder. Edit that file for calibration values. The robot port defaults to `"port": "auto"` and is found automatically, so it usually needs no change. The models for background removal, photo line art, face landmarks and text removal are not in the installer; they are downloaded on first use (about 170 MB for background removal, about 20 MB for the rest together). Without internet only those features are skipped and the drawing goes ahead without them.
 
 ### Option 2. zip (no installation)
 
@@ -40,7 +40,6 @@ This provides the commands `mirobot-sketch` (GUI), `mirobot-strokes`, `mirobot-s
 
 | Extra feature | Command |
 |---|---|
-| Background removal (downloads a ~170 MB model on first run) | `pip install -e ".[rembg]"` |
 | Agent panel (MCP, keyring, requests) | `pip install -e ".[agent]"` |
 | Build the .exe | `pip install -e ".[build]"`, then `pyinstaller packaging/mirobot_sketch.spec --noconfirm` |
 

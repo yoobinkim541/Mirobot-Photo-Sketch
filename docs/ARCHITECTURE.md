@@ -60,7 +60,7 @@
 
 | # | 단계 | 하는 일 | 사용 기술 | 선택 이유 |
 |---|---|---|---|---|
-| ① | 원본 | 긴 변 800px로 정규화, 선택적 배경 제거, 구도(전신/상반신/얼굴) 자르기 | [OpenCV](https://opencv.org/) `resize`·`imdecode`, [rembg](https://github.com/danielgatis/rembg) (U²-Net 계열 모델, ONNX Runtime) | 파라미터(px)가 사진 해상도에 좌우되지 않게 정규화. rembg는 한 줄로 인물만 남길 수 있고 CPU에서 돌아감. 모델·런타임이 커서(약 170MB+) .exe에는 넣지 않고 선택 설치 |
+| ① | 원본 | 긴 변 800px로 정규화, 선택적 배경 제거, 구도(전신/상반신/얼굴) 자르기 | [OpenCV](https://opencv.org/) `resize`·`imdecode`, [U²-Net](https://github.com/xuebinqin/U-2-Net) (`background.py`, ONNX Runtime) | 파라미터(px)가 사진 해상도에 좌우되지 않게 정규화. U²-Net은 인물만 남기고 CPU에서 사진 한 장에 0.5초 안팎. rembg 패키지는 기본 모델이 BRIA RMBG 2.0(비상업 라이선스, 한 장에 16초 넘게)으로 바뀌고 의존성이 무거워 쓰지 않고, 같은 모델·전처리를 직접 돌림. 모델(약 170MB)은 처음 쓸 때 내려받음 |
 | ② | 전처리 | 흑백 변환, 블러, 미디언(만화 망점 제거) | OpenCV `cvtColor`·`GaussianBlur`·`medianBlur` | 잔무늬를 줄이면 이후 선 검출의 잡선이 줄어듦. 미디언은 스크린톤 같은 점무늬에 효과적 |
 | ③ | 선 검출 | 밝기 변화가 급한 곳을 경계로 찾음. 밝기 / 색 차이(Lab) / 어두운 선(Otsu) 세 방식 | OpenCV `Canny`, `cvtColor`(Lab), `threshold`(Otsu), `morphologyEx` | Canny는 얇고 연속적인 경계를 주어 펜 경로에 적합. Lab은 밝기가 같은 색 경계를, Otsu는 깨끗한 선화의 중심선을 잡기 위한 대안 |
 | ④ | 뼈대·획 | 두꺼운 경계를 1px 중심선으로 만들고, 픽셀 그래프를 따라가며 이어진 선마다 획 하나로 분리 | [scikit-image](https://scikit-image.org/) `skeletonize`, [NumPy](https://numpy.org/), OpenCV `connectedComponentsWithStats` | `findContours`는 얇은 선의 양쪽 경계를 돌아와 **같은 선을 두 번 그림**(280px 직선이 윤곽 559px로 실측). 중심선을 한 번씩만 지나는 획이 펜에 맞음 |
@@ -72,7 +72,7 @@
 | ⑨ | 스무딩·단순화 | 계단·흔들림 제거, 점 수(=로봇 명령 수) 줄임, 모서리 둥글리기 | 가우시안 스무딩, OpenCV `approxPolyDP`(Douglas–Peucker) | 점이 적을수록 G-code가 짧고 빠름. 모양을 유지하는 단순화 알고리즘이 표준 |
 | ⑩ | 명암 빗금·머리 결 | 머리카락 결(`hair_flow`, 실사 프리셋 켬): 머리 영역 안에서 사진의 결 방향을 따라 고르게 띄운 흐름선. 선화가 이미 그린 머리 결(⑧에서 지킴)은 이미 그은 선으로 쳐서 그 사이 빈 곳만 채움. 명암 빗금(기본 꺼짐): 어두운 면을 평행 빗금으로 채우고, 더 어두운 곳은 같은 방향 줄 사이에 줄을 더 넣음 | OpenCV `Sobel`·`GaussianBlur`, 경계 접선 흐름(ETF, Kang·Lee·Chui 2007), Jobard–Lefer 흐름선, `morphologyEx`·`dilate`, NumPy | 스케치는 채색 전 첫 단계라 면을 메우기보다 결을 선으로 남기는 편이 자연스러움(사용자 결정). 결 방향은 ETF: 밝기 기울기에 수직인 접선을 반경(= 결 간격) 안의 이웃 접선으로 4번 다듬음(기울기가 큰 이웃·방향이 비슷한 이웃에 가중). 구조 텐서는 짧은 머리에서 결이 머리 윤곽을 따라 동심원으로 돌았음. 선끼리 간격의 절반보다 가까워지면 멈춰 고르게 띄움. 교차 빗금은 0.5mm 펜으로 그리면 머리카락이 격자로 보여 쓰지 않음 |
 | ⑪ | 편집 | 획마다 번호, 살리기·지우기·점 편집 제안을 확인하고 적용 | 자체 구현 | 사람과 에이전트가 같은 편집 모델을 씀. 적용한 편집은 설정을 바꿔 다시 계산해도 유지 |
-| ⑫ | 순서·종이 | 그리는 순서(가까운 끝점 우선)를 정해 A4 위에 배치하고 시간 추정. 앞 획 끝에서 `pen_join_mm`(기본 1mm, 펜 굵기 2배) 안에 다음 획이 시작하면 펜을 들지 않고 짧은 직선으로 이어 그림(얼굴 상자 안은 잇지 않음). 배치는 로봇에 실제로 보낼(`drawing_warp`로 비튼) 좌표가 범위 안에 들어갈 때까지 줄임. 시간은 종이 맞춤과 비틀기를 적용한 좌표, 실제로 쓸 펜 올림(저장된 자세로 그리면 20mm)과 누름 깊이로 계산 | NumPy, 자체 구현 | 펜업 이동 거리를 줄이는 탐욕(greedy) 최근접 순서. 단순하고 빠르며 결과가 예측 가능. 펜 20mm 올림이면 획마다 올림·내림이 약 5초로 시간의 대부분(긴 생머리 사진 2,841초 중 2,078초, 73%)이고 이동 거리는 작음(82초): 순서를 다듬기(2-opt)보다 펜 올림 횟수를 줄이는 쪽이 효과가 큼. 1mm로 사진 3장이 2.7~7.8분 줄었음. 얼굴은 종이 위 수 cm라 4배 확대·실제 펜 굵기로 보니 이음선이 눈 밑·눈꺼풀 위에 삐친 자국으로 남아 얼굴 상자 안은 뺌(사진마다 1.0~1.9분 덜 줄어듦). 얼굴 세밀 타원(상자 1.3×1.4배)까지 빼면 이마·옆머리 결까지 펜을 들어 긴 머리 사진이 2.8분 늘었음. 종이에서의 이음선은 실물 미확인. 미리보기·시간 카드·실행기 검사가 같은 좌표를 봐야 시작 직전에 범위 밖으로 거절되거나 시간이 틀리지 않음 |
+| ⑫ | 순서·종이 | 그리는 순서(가까운 끝점 우선)를 정해 A4 위에 배치하고 시간 추정. 앞 획 끝에서 `pen_join_mm`(기본 1mm, 펜 굵기 2배) 안에 다음 획이 시작하면 펜을 들지 않고 짧은 직선으로 이어 그림(얼굴 상자 안은 잇지 않음). 순서를 정하기 전에도 열린 획의 끝점끼리 같은 거리 안이면 가까운 쌍부터 이어 한 획으로 만듦(순서가 정해진 뒤에는 바로 앞 획 끝만 보므로 놓치는 이음이 있음, 예시 3장에서 8~23획·0.9~2.9분 줄어듦). 배치는 로봇에 실제로 보낼(`drawing_warp`로 비튼) 좌표가 범위 안에 들어갈 때까지 줄임. 시간은 종이 맞춤과 비틀기를 적용한 좌표, 실제로 쓸 펜 올림(저장된 자세로 그리면 20mm)과 누름 깊이로 계산 | NumPy, 자체 구현 | 펜업 이동 거리를 줄이는 탐욕(greedy) 최근접 순서. 단순하고 빠르며 결과가 예측 가능. 펜 20mm 올림이면 획마다 올림·내림이 약 5초로 시간의 대부분(긴 생머리 사진 2,841초 중 2,078초, 73%)이고 이동 거리는 작음(82초): 순서를 다듬기(2-opt)보다 펜 올림 횟수를 줄이는 쪽이 효과가 큼. 1mm로 사진 3장이 2.7~7.8분 줄었음. 얼굴은 종이 위 수 cm라 4배 확대·실제 펜 굵기로 보니 이음선이 눈 밑·눈꺼풀 위에 삐친 자국으로 남아 얼굴 상자 안은 뺌(사진마다 1.0~1.9분 덜 줄어듦). 얼굴 세밀 타원(상자 1.3×1.4배)까지 빼면 이마·옆머리 결까지 펜을 들어 긴 머리 사진이 2.8분 늘었음. 종이에서의 이음선은 실물 미확인. 미리보기·시간 카드·실행기 검사가 같은 좌표를 봐야 시작 직전에 범위 밖으로 거절되거나 시간이 틀리지 않음 |
 
 **자동 세팅(`autotune.py`)**: 잔선 정리 강도 8단계(기본보다 느슨한 2mm/50부터)를 실제 파이프라인으로 계산해, 앱 시간 카드와 같은 예상 시간이 목표(기본 45분) 안에 드는 후보 중 닮음 점수가 가장 높은 것을 적용. 강도만으로 안 되면 선 개수 상한을 이분 탐색. 그래도 안 되면 머리 결 간격을 3mm, 4mm로 넓혀 상한을 다시 찾고, 마지막에만 결 선을 끔: 결 선은 상한 대상이 아니라서, 긴 생머리 사진은 상한 20개로도 47.4분(결 선 39획, 결 없이는 39.7분)이었음. 스케치는 머리를 결 선으로 묘사하므로(사용자 결정) 끄기보다 성기게 하는 쪽을 먼저 씀. 명암 빗금은 후보에 넣지 않음: 스케치는 채색 전 첫 단계라 면을 메우지 않고 머리카락은 결 선(실사 프리셋)으로 그림(사용자 결정). 그 전에 빗금을 후보로 썼을 때도 2단계 1.5mm·3단계는 뺐음: 0.5mm 펜으로는 머리·옷을 검게 메우거나 줄무늬를 흐리는데, 흐린 명암 비교로는 그 손해가 점수에 잡히지 않았음. 닮음 점수 = 눈·눈썹/코/입 영역(입은 이 사이를 일부러 그리지 않으므로 안쪽 55%를 빼고 입술 윤곽 띠만)과 얼굴 윤곽 띠의 사진 윤곽 재현율 평균 0.40 + 인물 외곽선 재현율 0.15 + 전체 윤곽 재현율 0.15 + 명암 닮음 0.15 + 윤곽 정확도 0.15(얼굴이 없으면 0.30/0.25/0.20/0.25). 사진 4장에서 프리셋 49~83분 → 43.8~45.0분, 얼굴 점수는 4장 모두 그대로(0.855/0.913/0.97/0.97, 후보·점수를 바꾸기 전 기준).
 
@@ -202,14 +202,14 @@ WSL이 없거나 ROS 환경이 없는 PC를 위해 [`rviz_setup.py`](../mirobot_
 ### 9.1 파이썬 패키지
 
 - 공용 코드는 `mirobot_sketch/` 패키지에 두고 상대 import를 씁니다. `CV/`, `robot/`, `sim/`의 진입 파일은 예전 명령이 그대로 동작하게 하는 얇은 래퍼입니다.
-- `pyproject.toml`(setuptools ≥ 77, MIT 라이선스 표기)이 의존성과 실행 명령(`mirobot-sketch`(GUI), `mirobot-strokes`, `mirobot-svg`, `mirobot-draw`, `mirobot-sim`, `mirobot-setup-rviz`, `mirobot-calibrate`)을 정의하고, 선택 설치로 `[rembg]`(배경 제거), `[agent]`(에이전트), `[build]`(PyInstaller)를 둡니다.
+- `pyproject.toml`(setuptools ≥ 77, MIT 라이선스 표기)이 의존성과 실행 명령(`mirobot-sketch`(GUI), `mirobot-strokes`, `mirobot-svg`, `mirobot-draw`, `mirobot-sim`, `mirobot-setup-rviz`, `mirobot-calibrate`)을 정의하고, 선택 설치로 `[agent]`(에이전트), `[build]`(PyInstaller)를 둡니다.
 - **파일 위치 규칙**은 [`paths.py`](../mirobot_sketch/paths.py) 한곳에 있습니다. 저장소에서 실행하면 `robot/drawing_config.json`, `LOG/runs/`, `out/`을 쓰고, 설치판이나 .exe는 `%APPDATA%\MirobotSketch\`를 씁니다(기본 설정은 패키지 안 파일을 복사). 환경 변수 `MIROBOT_CONFIG`로 설정 파일을 직접 지정할 수 있습니다.
 
 ### 9.2 Windows .exe (PyInstaller)
 
 - [`packaging/mirobot_sketch.spec`](../packaging/mirobot_sketch.spec): **폴더형(onedir)** 빌드. `MirobotSketch.exe`(GUI, 콘솔 없음)와 `mirobot.exe`(명령줄: `draw`·`strokes`·`svg`·`sim`·`setup-rviz`·`mcp`)가 한 폴더에 들어갑니다.
 - **onefile이 아니라 onedir인 이유:** 실행이 빠르고 백신 오탐이 적습니다.
-- rembg·onnxruntime은 용량 때문에 제외하고, 깨끗한 빌드 전용 가상환경에서 빌드합니다. 그래서 .exe에는 배경 제거, 실사 선화와 그 뒤의 잔선 정리·얼굴 점(눈·눈썹·입 다시 그리기)·사진 속 글자 지우기가 없습니다(잔선 정리 단계는 선화를 쓴 경우에만 돌고, 글자 지우기는 그 단계 안에 있음). RViz 재생 스크립트, 설치 스크립트, 얼굴 모델은 데이터로 포함합니다.
+- 깨끗한 빌드 전용 가상환경에서 빌드합니다. onnxruntime을 넣어 배경 제거, 실사 선화와 그 뒤의 잔선 정리·얼굴 점(눈·눈썹·입 다시 그리기)·사진 속 글자 지우기가 .exe에서도 돌고, 그 모델 파일은 처음 쓸 때 내려받습니다(`models.py`). RViz 재생 스크립트, 설치 스크립트, 얼굴 검출 모델은 데이터로 포함합니다.
 - 하위 명령이 모듈을 문자열 이름으로 불러오므로 `collect_submodules`로 숨은 import를 알려 줍니다.
 
 ### 9.3 설치 프로그램 (Inno Setup)
@@ -270,7 +270,7 @@ GUI의 ✦ 에이전트 패널은 대화로 설정을 바꾸고 획을 편집하
 |---|---|
 | 영상 처리 | [OpenCV](https://opencv.org/), [OpenCV Zoo YuNet](https://github.com/opencv/opencv_zoo) |
 | 영상·수치 | [NumPy](https://numpy.org/), [SciPy](https://scipy.org/), [scikit-image](https://scikit-image.org/), [Pillow](https://python-pillow.org/), [Matplotlib](https://matplotlib.org/) |
-| 배경 제거 | [rembg](https://github.com/danielgatis/rembg) (선택) |
+| 배경 제거 | [U²-Net](https://github.com/xuebinqin/U-2-Net), [ONNX Runtime](https://onnxruntime.ai/) |
 | UI | [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) |
 | 로봇 통신 | [pyserial](https://github.com/pyserial/pyserial) |
 | 3D 시각화 | [ROS 2 Humble](https://docs.ros.org/en/humble/), [RViz](https://github.com/ros2/rviz), [robot_state_publisher](https://github.com/ros/robot_state_publisher), [WLKATA Mirobot ROS 2](https://github.com/wlkata/Wlkata_Mirobot_Ros2) (URDF·메시) |

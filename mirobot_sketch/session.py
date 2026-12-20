@@ -240,7 +240,7 @@ class SketchSession:
             self.generation += 1
 
     def _raw(self, path, cache, rembg):
-        """원본 크기 컬러와 긴 변 800px 사본 (배경 제거면 rembg 결과)."""
+        """원본 크기 컬러와 긴 변 800px 사본 (배경 제거면 배경을 지운 결과)."""
         key = (path, bool(rembg))
         if key not in cache:
             full = sp.remove_background_bgr(path, max_side=None, cache_dir=paths.cache_dir())
@@ -261,7 +261,8 @@ class SketchSession:
         """파이프라인 입력과 캐시 키 (경로, 배경 제거, 원본 기준 자르기 틀 또는 None).
         구도는 원본 해상도에서 자른 뒤 긴 변 800px로 맞춤. 얼굴은 작업 이미지 좌표로 옮기고,
         얼굴 세밀 처리용으로 얼굴 영역을 원본에서 잘라 긴 변 FACE_CROP_SIDE로 맞춘 조각을 같이 넘김."""
-        # 배경 제거는 약 1분: 그사이 다른 이미지를 열어도 결과가 새 이미지 캐시에 섞이지 않게 시작 시점의 경로·캐시를 씀
+        # 배경 제거는 처음 한 번 모델 다운로드로 오래 걸릴 수 있음: 그사이 다른 이미지를 열어도 결과가 새 이미지 캐시에
+        # 섞이지 않게 시작 시점의 경로·캐시를 씀
         with self.lock:
             path, cache = self.image_path, self._inputs_cache
             faces_cache, frame_cache = self._faces_cache, self._frame_cache
@@ -530,7 +531,6 @@ class SketchSession:
             raise SessionError("획이 없습니다. 상세도를 높이거나 '약한 선 민감도(Canny 하한)'를 낮춰 보세요.")
         # 명암 빗금은 편집 번호표에 넣지 않고(번호가 수백 개로 불어남) 그리기 순서를 정할 때 윤곽과 합친다
         hatch = [np.asarray(h, np.float64) for h in self.result["stages"]["tone"].get("hatch_strokes", [])]
-        ordered = sp.order_strokes(strokes + hatch)
         if refit or self.result.get("placement") is None:
             box = self.params["box_mm"]
             warp = de.drawing_warp(self.cfg)                 # 실행기처럼 미리 비튼 좌표로 범위를 본다
@@ -541,7 +541,11 @@ class SketchSession:
         # 얼굴 세밀 타원(상자 1.3×1.4배)까지 막으면 이마·옆머리 결까지 펜을 들어 긴 머리 사진이 2.8분 늘었음
         found = (self.result["stages"].get("face") or {}).get("faces") or []
         inner = [((f.box[0] + f.box[2] / 2, f.box[1] + f.box[3] / 2), (0.5 * f.box[2], 0.5 * f.box[3])) for f in found]
-        ordered = sp.chain_near(ordered, float(self.params["pen_join_mm"]) / self._xf()[0], apart=inner)
+        join = float(self.params["pen_join_mm"]) / self._xf()[0]
+        # 끝점끼리 가까운 획을 먼저 짝지어 잇고 순서를 정한 뒤, 순서상 바로 다음 획이 가까우면 그것도 이음
+        # (닫힌 획은 가까운 꼭짓점부터 돌므로 순서를 정한 뒤에야 이을 수 있음)
+        ordered = sp.order_strokes(sp.join_ends(strokes + hatch, join, apart=inner))
+        ordered = sp.chain_near(ordered, join, apart=inner)
         strokes_mm = [self.px_to_mm(s) for s in ordered]
         allp = np.vstack(strokes_mm)
         size = allp.max(axis=0) - allp.min(axis=0)
