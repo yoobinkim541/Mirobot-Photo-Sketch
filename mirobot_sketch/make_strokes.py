@@ -82,7 +82,7 @@ def main():
         else:
             gray = (sp.remove_background(args.image, args.max_side, cache_dir=paths.cache_dir()) if rembg
                     else sp.load_gray(args.image, args.max_side))
-    except (RuntimeError, ValueError) as e:  # rembg 미설치, 이미지 읽기 실패 등
+    except (RuntimeError, ValueError) as e:  # 배경 제거 모델을 못 받음, 이미지 읽기 실패 등
         print(f"오류: {e}")
         return 2
     if lineart_on or tone_levels:

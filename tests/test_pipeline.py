@@ -355,5 +355,95 @@ class ChainNearTest(unittest.TestCase):
         np.testing.assert_array_equal(out[2], np.vstack([c, d]))       # 얼굴 밖 틈은 그대로 이음
 
 
+class JoinEndsTest(unittest.TestCase):
+    def test_joins_closest_ends_and_flips_strokes_to_meet(self):
+        a = np.array([[0, 0], [10, 0]], float)
+        b = np.array([[20, 0], [11, 0]], float)          # 거꾸로 놓인 획: 뒤집어 a 끝에 붙여야 함
+        c = np.array([[21, 0], [30, 0]], float)
+        z = np.array([[10, 1.5], [10, 9]], float)        # a 끝에서 1.5px: b(1px)보다 멀어 따로 남음
+        out = sp.join_ends([a, b, c, z], join_px=2.0)
+        self.assertEqual(len(out), 2)
+        chain = next(s for s in out if len(s) == 6)
+        self.assertEqual({tuple(chain[0]), tuple(chain[-1])}, {(0.0, 0.0), (30.0, 0.0)})
+        self.assertTrue(np.all(np.hypot(*np.diff(chain, axis=0).T) <= 10))   # 이음 구간은 모두 짧음
+        self.assertEqual(sorted(map(tuple, np.vstack(out))), sorted(map(tuple, np.vstack([a, b, c, z]))))
+
+    def test_strokes_that_would_close_a_loop_stay_one_open_chain(self):
+        a = np.array([[0, 0], [10, 0]], float)
+        b = np.array([[10.5, 0], [5, 8]], float)
+        c = np.array([[5, 8.5], [0, 0.5]], float)
+        out = sp.join_ends([a, b, c], join_px=2.0)
+        self.assertEqual(len(out), 1)
+        self.assertEqual(len(out[0]), 6)
+        self.assertFalse(sp.is_closed(out[0]))
+
+    def test_face_gaps_closed_strokes_and_zero_join_are_left_alone(self):
+        a = np.array([[0, 0], [10, 0]], float)
+        b = np.array([[11, 0], [20, 0]], float)
+        ring = np.array([[20, 1], [25, 5], [20, 9], [20, 1]], float)  # 닫힌 획: b 끝 가까이 있어도 그대로
+        out = sp.join_ends([a, b, ring], join_px=2.0, apart=[((10.0, 0.0), (5.0, 5.0))])
+        self.assertEqual(len(out), 3)
+        self.assertTrue(any(np.array_equal(s, ring) for s in out))
+        self.assertEqual(len(sp.join_ends([a, b], join_px=0.0)), 2)
+
+
+class BackgroundTest(unittest.TestCase):
+    """모델 대신 왼쪽 절반만 전경이라고 답하는 세션으로 전처리·합성·캐시를 확인 (내려받기 없음)."""
+
+    class HalfSession:
+        def __init__(self):
+            self.calls = 0
+
+        def get_inputs(self):
+            from types import SimpleNamespace
+            return [SimpleNamespace(name="input")]
+
+        def run(self, _outputs, feeds):
+            self.calls += 1
+            (tensor,) = feeds.values()
+            self.shape = tensor.shape
+            pred = np.zeros((1, 1, 320, 320), np.float32)
+            pred[..., :160] = 1.0
+            return [pred]
+
+    def photo_bytes(self, w=200, h=100, exif_rotate=False):
+        import io
+        from PIL import Image
+        img = Image.new("RGB", (w, h), (10, 200, 30))
+        buf = io.BytesIO()
+        exif = Image.Exif()
+        if exif_rotate:
+            exif[0x0112] = 6        # 찍을 때 90° 돌린 사진: 보여 줄 때 세로가 됨
+        img.save(buf, "JPEG", quality=100, exif=exif)
+        return buf.getvalue()
+
+    def test_mask_keeps_foreground_and_whitens_background_at_original_size(self):
+        from mirobot_sketch import background
+        session = self.HalfSession()
+        with mock.patch.object(background, "_load", return_value=session):
+            rgb = background.on_white(self.photo_bytes())
+            turned = background.on_white(self.photo_bytes(exif_rotate=True))
+        self.assertEqual(session.shape, (1, 3, 320, 320))
+        self.assertEqual(rgb.shape, (100, 200, 3))
+        np.testing.assert_allclose(rgb[:, :80].reshape(-1, 3).mean(0), (10, 200, 30), atol=3)
+        self.assertTrue(np.all(rgb[:, 120:] == 255))
+        self.assertEqual(turned.shape, (200, 100, 3))           # EXIF 회전을 반영한 크기
+
+    def test_result_is_cached_by_file_content(self):
+        import tempfile
+        from mirobot_sketch import background
+        session = self.HalfSession()
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(background, "_load", return_value=session):
+            a, b = Path(d) / "a.jpg", Path(d) / "b.jpg"
+            a.write_bytes(self.photo_bytes())
+            b.write_bytes(self.photo_bytes(w=120))
+            first = sp.remove_background_bgr(a, max_side=None, cache_dir=Path(d) / "cache")
+            again = sp.remove_background_bgr(a, max_side=None, cache_dir=Path(d) / "cache")
+            other = sp.remove_background_bgr(b, max_side=None, cache_dir=Path(d) / "cache")
+        self.assertEqual(session.calls, 2)                      # 같은 파일은 다시 계산하지 않음
+        np.testing.assert_array_equal(first, again)
+        self.assertEqual(other.shape, (100, 120, 3))
+
+
 if __name__ == "__main__":
     unittest.main()

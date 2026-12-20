@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: 설치 (rembg 제외, 에이전트 포함)
+      - name: 설치 (에이전트 포함)
         run: python -m pip install -e ".[build,agent]"
       - name: 버전 확인 (태그 = __version__)
         run: |
@@ -61,6 +61,12 @@ jobs:
           if (-not (Test-Path dist\MirobotSketch\_internal\mirobot_sketch\data\face_detection_yunet_2023mar.onnx)) { Write-Error "얼굴 검출 모델 없음"; exit 1 }
           dist\MirobotSketch\mirobot.exe setup-rviz --help
           if ($LASTEXITCODE -ne 0) { Write-Error "setup-rviz 명령 실패"; exit 1 }
+          # 실사 사진 경로 전체(배경 제거 → 선화 → 잔선 정리·얼굴 점): onnxruntime이 exe에 들어갔고 모델을 받아 쓰는지
+          dist\MirobotSketch\mirobot.exe strokes assets\sample\sample-portrait.jpg --type photo --out photo.json
+          if ($LASTEXITCODE -ne 0) { Write-Error "실사 사진 경로 실패 (exit $LASTEXITCODE)"; exit 1 }
+          foreach ($m in "u2net.onnx", "informative_drawings.onnx") {
+            if (-not (Test-Path "$env:APPDATA\MirobotSketch\cache\models\$m")) { Write-Error "$m 을 쓰지 않음"; exit 1 }
+          }
 
       - name: 설치 프로그램 빌드 (Inno Setup)
         run: |

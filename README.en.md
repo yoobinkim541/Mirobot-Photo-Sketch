@@ -196,7 +196,7 @@ Choosing the image type under "01 사진과 추천 설정" (`--type` on the comm
 
 | | Photo (`photo`) | Color illustration (`illustration`) | Black-and-white comic (`manga`) |
 |---|---|---|---|
-| Background | removed with rembg | kept | kept |
+| Background | removed with U²-Net | kept | kept |
 | Preprocessing | 5 px blur | 5 px blur | 11 px median to remove screentone, then 5 px blur |
 | Making lines | a line-drawing model turns the photo into line art, and its lines are followed | brightness edges (Canny) | brightness edges (Canny) |
 | Face | the face is traced again at full resolution, and face landmarks redraw the eyes, brows and mouth | the face detector (YuNet) is trained on real faces and found none in this sample | same |
@@ -329,7 +329,7 @@ The source thumbnails are quoted at a small size (200 px on the long side) only 
 | Area | Used |
 |---|---|
 | Image processing | [OpenCV](https://opencv.org/) (Canny, median, morphology, `approxPolyDP`, YuNet face detection), [scikit-image](https://scikit-image.org/) (`skeletonize`), [NumPy](https://numpy.org/), [SciPy](https://scipy.org/) |
-| Background removal | [rembg](https://github.com/danielgatis/rembg) (optional) |
+| Background removal | [U²-Net](https://github.com/xuebinqin/U-2-Net) ([ONNX Runtime](https://onnxruntime.ai/)) |
 | UI | [CustomTkinter](https://github.com/TomSchimansky/CustomTkinter) |
 | Robot communication | [pyserial](https://github.com/pyserial/pyserial) — USB serial G-code |
 | 3D visualization | [ROS 2 Humble](https://docs.ros.org/en/humble/) + [RViz](https://github.com/ros2/rviz) + WLKATA's official URDF (WSL2 Ubuntu 22.04) |

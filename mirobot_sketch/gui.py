@@ -886,7 +886,7 @@ class SketchApp:
             self._recompute_pending = True   # 에이전트·드로잉·자동 세팅이 끝나면 다시 계산
             return
         self.strip.set_stale(self.session.dirty_stages())
-        self._worker_started("배경 제거 중 (rembg, 한 번만 오래 걸림)..." if self.session.needs_rembg() else "계산 중...")
+        self._worker_started("배경 제거 중 (처음 한 번은 모델 약 170MB 다운로드)..." if self.session.needs_rembg() else "계산 중...")
         threading.Thread(target=self._recompute_worker, daemon=True).start()
 
     def _recompute_worker(self):

@@ -22,7 +22,7 @@
 - 설치 중 **"RViz 3D 환경도 설치"** 를 체크하면 설치 후 3D 환경 설치 도우미가 열립니다(약 400MB 다운로드).
 - 코드 서명이 없어 처음 실행할 때 Windows SmartScreen이 "알 수 없는 게시자" 경고를 띄울 수 있습니다. **추가 정보 → 실행**을 누르면 됩니다.
 
-설정 파일은 처음 실행할 때 `%APPDATA%\MirobotSketch\drawing_config.json`에 만들어지고, 실행 기록은 같은 폴더의 `runs\`에 쌓입니다. 이 파일에서 보정값을 고칩니다. 로봇 포트는 기본값 `"port": "auto"`로 자동으로 찾으므로 보통 고칠 필요가 없습니다. 배경 제거(rembg)는 용량 문제로 .exe에 넣지 않았습니다.
+설정 파일은 처음 실행할 때 `%APPDATA%\MirobotSketch\drawing_config.json`에 만들어지고, 실행 기록은 같은 폴더의 `runs\`에 쌓입니다. 이 파일에서 보정값을 고칩니다. 로봇 포트는 기본값 `"port": "auto"`로 자동으로 찾으므로 보통 고칠 필요가 없습니다. 배경 제거·실사 선화·얼굴 점·글자 지우기 모델은 설치 파일에 넣지 않고 처음 쓸 때 내려받습니다(배경 제거 약 170MB, 나머지는 합쳐 약 20MB). 인터넷이 없으면 그 기능만 빠지고 나머지로 그립니다.
 
 ### 방법 2. zip (설치 없이)
 
@@ -40,7 +40,6 @@ pip install -e .
 
 | 추가 기능 | 명령 |
 |---|---|
-| 배경 제거 (첫 실행 때 모델 약 170MB 다운로드) | `pip install -e ".[rembg]"` |
 | 에이전트 패널 (MCP, keyring, requests) | `pip install -e ".[agent]"` |
 | .exe 빌드 | `pip install -e ".[build]"` 후 `pyinstaller packaging/mirobot_sketch.spec --noconfirm` |
 

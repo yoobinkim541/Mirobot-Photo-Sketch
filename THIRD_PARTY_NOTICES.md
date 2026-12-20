@@ -54,6 +54,14 @@ SOFTWARE.
 - **라이선스:** Apache License 2.0 (저장소 LICENSE: "Copyright (c) 2016 PaddlePaddle Authors").
 - **용도:** 사진 속 글자(화보 제목·이름 자막·옷의 로고 글자) 영역의 선을 지웁니다 (`mirobot_sketch/texts.py`).
 
+## U²-Net 배경 제거 모델
+
+- **파일:** 저장소·설치 파일에 들어 있지 않습니다. 앱이 처음 배경 제거를 켤 때 rembg 프로젝트의 GitHub Releases(https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx)에서 내려받아 SHA256을 확인한 뒤 캐시 폴더에 `u2net.onnx`로 둡니다.
+- **출처:** Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar R. Zaiane, Martin Jagersand, "U²-Net: Going deeper with nested U-structure for salient object detection", Pattern Recognition 106, 2020. 코드·가중치 https://github.com/xuebinqin/U-2-Net. ONNX 변환본은 rembg(MIT License)가 배포하는 파일입니다.
+- **SHA256:** `8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491`
+- **라이선스:** Apache License 2.0 (U-2-Net 저장소 LICENSE).
+- **용도:** 사진의 배경을 지우고 인물만 남깁니다 (`mirobot_sketch/background.py`). 전처리·합성은 rembg의 u2net과 같게 직접 구현했습니다.
+
 ## 예시 사진 (README·문서 스크린샷)
 
 - **파일:** `assets/sample/sample-portrait.jpg` (원본을 긴 변 1400px로 줄임)

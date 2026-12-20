@@ -442,7 +442,7 @@ _hi, _med = presets.DETAIL_PRESETS["high"], presets.IMAGE_TYPES["illustration"][
 
 STAGES = (
     Stage("source", "원본", (
-        ParamSpec("rembg", "배경 제거 (rembg)", "bool", False, help="첫 실행은 약 1분, 이후 캐시"),
+        ParamSpec("rembg", "배경 제거", "bool", False, help="처음 한 번 모델(약 170MB) 다운로드, 이후 사진마다 1초 안팎"),
         ParamSpec("frame", "구도", "choice", "auto", choices=FRAMES,
                   help="자동=사진 속 얼굴이 종이에서 25mm보다 작으면 상반신으로 자름 (원본 해상도에서 자름)")),
         _run_source, lambda o: o["color"].copy()),

@@ -2,6 +2,7 @@
 단계 띠(썸네일) · 큰 보기(확대·이동·원본 겹치기) · 조절 칸 위젯 (CustomTkinter + matplotlib)
 """
 
+import re
 import sys
 import tkinter as tk
 
@@ -20,6 +21,7 @@ STRIP_BUTTON_PAD = 28          # 단계 버튼 글자 양옆 여백 (둥근 모�
 ZOOM_STEP = 1.25               # 큰 보기 [+]/[−] 한 번에 확대·축소 비율
 RESIZE_SETTLE_MS = 150         # 창 크기가 이만큼 멈춰 있으면 큰 보기를 새 크기로 한 번 그림
 LOADING_DELAY_MS = 150         # 계산이 이보다 오래 걸릴 때만 '계산 중' 표시 (짧은 계산에 깜빡이지 않게)
+_DIGIT = re.compile(r"\d")
 
 
 def text_height(font_obj, lines):
@@ -41,6 +43,7 @@ class StageStrip(ctk.CTkScrollableFrame):
         self.titles = titles or {st.id: st.label for st in stages}
         self._font = font(12)
         self._widths = {}               # 단계별 글이 차지한 가장 넓은 폭 (줄지 않음)
+        self._measured = {}             # 잰 줄 -> 폭 (_line_width)
         for st in stages:
             b = ctk.CTkButton(self, text=self.titles[st.id], compound="top", width=MIN_BUTTON_W,
                               height=THUMB_H + 54, corner_radius=10, font=self._font,
@@ -95,10 +98,19 @@ class StageStrip(ctk.CTkScrollableFrame):
     def _fit_width(self, sid, text):
         """글이 길어지면 버튼을 넓히되 줄이지는 않음: 다시 계산할 때마다 숫자 자릿수에 따라
         버튼 폭이 바뀌어 띠 전체가 좌우로 밀리지 않게."""
-        need = max(self._font.measure(line) for line in text.split("\n")) + STRIP_BUTTON_PAD
+        need = max(self._line_width(line) for line in text.split("\n")) + STRIP_BUTTON_PAD
         if need > self._widths[sid]:
             self._widths[sid] = need
             self.buttons[sid].configure(width=max(self._button_w, need))
+
+    def _line_width(self, line):
+        """한 줄 글의 폭. Tk 글꼴 재기는 한글이 섞이면 한 번에 수~수십 ms라(결과마다 13단계 × 2줄을 재면
+        화면이 0.4초 멈췄음) 숫자를 모두 가장 넓은 8로 바꾼 글로 재고 기억해 둠: 자릿수가 같으면 다시 재지 않고 폭은 넉넉함."""
+        key = _DIGIT.sub("8", line)
+        w = self._measured.get(key)
+        if w is None:
+            w = self._measured[key] = self._font.measure(key)
+        return w
 
     def clear(self):
         """썸네일·결과 한 줄을 모두 지움 (새 그림을 시작하기 전 빈 상태)."""
