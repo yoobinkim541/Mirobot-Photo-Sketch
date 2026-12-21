@@ -16,7 +16,7 @@
 
 ### 방법 1. 설치 프로그램 (.exe, 추천)
 
-[Releases](https://github.com/yoobinkim541/OSS-2026-Mirobot-Photo-Sketch/releases)에서 `MirobotSketch-Setup-X.Y.Z.exe`를 받아 실행합니다.
+[Releases](https://github.com/yoobinkim541/Mirobot-Photo-Sketch/releases)에서 `MirobotSketch-Setup-X.Y.Z.exe`를 받아 실행합니다.
 
 - 시작 메뉴와 바탕화면(선택)에 **Mirobot Sketch** 바로가기가 생기고 "앱 및 기능"에서 제거할 수 있습니다. 관리자 권한은 필요 없습니다.
 - 설치 중 **"RViz 3D 환경도 설치"** 를 체크하면 설치 후 3D 환경 설치 도우미가 열립니다(약 400MB 다운로드).
@@ -31,8 +31,8 @@
 ### 방법 3. 개발자 설치 (파이썬 3.10 이상)
 
 ```bash
-git clone https://github.com/yoobinkim541/OSS-2026-Mirobot-Photo-Sketch.git
-cd OSS-2026-Mirobot-Photo-Sketch
+git clone https://github.com/yoobinkim541/Mirobot-Photo-Sketch.git
+cd Mirobot-Photo-Sketch
 pip install -e .
 ```
 
@@ -63,8 +63,8 @@ powershell -ExecutionPolicy Bypass -File packaging/create_shortcuts.ps1
 **B. 셸 스크립트로 직접 설치** — Ubuntu 22.04(WSL2 또는 리눅스)의 터미널에서 실행합니다.
 
 ```bash
-git clone https://github.com/yoobinkim541/OSS-2026-Mirobot-Photo-Sketch.git
-cd OSS-2026-Mirobot-Photo-Sketch
+git clone https://github.com/yoobinkim541/Mirobot-Photo-Sketch.git
+cd Mirobot-Photo-Sketch
 bash packaging/wsl/setup_ros_env.sh
 ```
 

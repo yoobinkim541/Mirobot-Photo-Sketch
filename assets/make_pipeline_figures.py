@@ -21,7 +21,9 @@ from mirobot_sketch import draw_executor as de, stages  # noqa: E402
 from mirobot_sketch.session import SketchSession  # noqa: E402
 
 OUT = ROOT / "assets/pipeline"
-FONT, FONT_B = "C:/Windows/Fonts/malgun.ttf", "C:/Windows/Fonts/malgunbd.ttf"
+# (경로, ttc 안 번호) 후보. Windows는 맑은 고딕, Linux는 Noto Sans CJK KR(ttc의 1번이 KR)
+FONT = [("C:/Windows/Fonts/malgun.ttf", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", 1)]
+FONT_B = [("C:/Windows/Fonts/malgunbd.ttf", 0), ("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc", 1)]
 TILE_H, GAP, LABEL_H = 340, 46, 74
 
 CASES = {
@@ -31,11 +33,13 @@ CASES = {
 }
 
 
-def font(path, size):
-    try:
-        return ImageFont.truetype(path, size)
-    except OSError:                       # Windows 밖에서는 기본 글꼴
-        return ImageFont.load_default()
+def font(candidates, size):
+    for path, index in candidates:
+        try:
+            return ImageFont.truetype(path, size, index=index)
+        except OSError:
+            continue
+    return ImageFont.load_default()       # 한글 글꼴이 없으면 기본 글꼴
 
 
 def tile(bgr, title, note):
