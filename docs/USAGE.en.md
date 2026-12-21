@@ -16,7 +16,7 @@ Without a robot you can still use line extraction, the simulation and the virtua
 
 ### Option 1. Installer (.exe, recommended)
 
-Download `MirobotSketch-Setup-X.Y.Z.exe` from [Releases](https://github.com/yoobinkim541/OSS-2026-Mirobot-Photo-Sketch/releases) and run it.
+Download `MirobotSketch-Setup-X.Y.Z.exe` from [Releases](https://github.com/yoobinkim541/Mirobot-Photo-Sketch/releases) and run it.
 
 - It creates a **Mirobot Sketch** shortcut in the Start menu (and optionally on the desktop) and can be removed from "Apps & features". No administrator rights are needed.
 - Tick **"Also install the RViz 3D environment"** during setup and the 3D environment setup helper opens afterwards (about 400 MB download).
@@ -31,8 +31,8 @@ Unzip `MirobotSketch-vX.Y.Z-windows-x64.zip` from the same release and run `Miro
 ### Option 3. Developer install (Python 3.10+)
 
 ```bash
-git clone https://github.com/yoobinkim541/OSS-2026-Mirobot-Photo-Sketch.git
-cd OSS-2026-Mirobot-Photo-Sketch
+git clone https://github.com/yoobinkim541/Mirobot-Photo-Sketch.git
+cd Mirobot-Photo-Sketch
 pip install -e .
 ```
 
@@ -63,8 +63,8 @@ Only needed for the 3D view and live following. Pick whichever method suits you.
 **B. Install directly with the shell script** — run in a terminal of Ubuntu 22.04 (WSL2 or Linux):
 
 ```bash
-git clone https://github.com/yoobinkim541/OSS-2026-Mirobot-Photo-Sketch.git
-cd OSS-2026-Mirobot-Photo-Sketch
+git clone https://github.com/yoobinkim541/Mirobot-Photo-Sketch.git
+cd Mirobot-Photo-Sketch
 bash packaging/wsl/setup_ros_env.sh
 ```
 
